@@ -441,7 +441,7 @@ void cs_set_global_user_allocator_context(void* user_allocator_context);
 #endif
 
 // Automatically select SSE/NEON, or default to scalar if `CUTE_SOUND_SCALAR_MODE` is defined.
-#if !defined(CUTE_SOUND_SCALAR_MODE) && defined(__ARM_NEON) || defined(__ARM_NEON__)
+#if !defined(CUTE_SOUND_SCALAR_MODE) && (defined(__ARM_NEON) || defined(__ARM_NEON__))
 
 	#include <arm_neon.h>
 
@@ -466,7 +466,7 @@ void cs_set_global_user_allocator_context(void* user_allocator_context);
 	#define cs_mm_cmplt_ps(a, b) vreinterpretq_f32_u32(vcltq_f32(a, b))
 	#define cs_mm_castps_si128(a) vreinterpretq_s32_f32(a)
 
-#elif !defined(CUTE_SOUND_SCALAR_MODE) && defined(__SSE__) || defined(__SSE2__) || defined(__SSE3__) || defined(__SSE4_1__) || defined(__SSE4_2__)
+#elif !defined(CUTE_SOUND_SCALAR_MODE) && (defined(__SSE__) || defined(__SSE2__) || defined(__SSE3__) || defined(__SSE4_1__) || defined(__SSE4_2__))
 
 	#include <immintrin.h>
 
