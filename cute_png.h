@@ -1082,14 +1082,18 @@ static uint32_t cp_make32(const uint8_t* s)
 
 static const uint8_t* cp_chunk(cp_raw_png_t* png, const char* chunk, uint32_t minlen)
 {
-	uint32_t len = cp_make32(png->p);
+	uint32_t len;
 	const uint8_t* start = png->p;
+
+	// A chunk is at least 12 bytes: length, type, and crc.
+	if (png->end - png->p < 12) return 0;
+	len = cp_make32(png->p);
 
 	if (!CUTE_PNG_MEMCMP(start + 4, chunk, 4) && len >= minlen)
 	{
-		int offset = len + 12;
+		size_t offset = (size_t)len + 12;
 
-		if (png->p + offset <= png->end)
+		if ((size_t)(png->end - png->p) >= offset)
 		{
 			png->p += offset;
 			return start + 8;
@@ -1102,13 +1106,15 @@ static const uint8_t* cp_chunk(cp_raw_png_t* png, const char* chunk, uint32_t mi
 static const uint8_t* cp_find(cp_raw_png_t* png, const char* chunk, uint32_t minlen)
 {
 	const uint8_t *start;
-	while (png->p < png->end)
+	while (png->end - png->p >= 12)
 	{
 		uint32_t len = cp_make32(png->p);
+		size_t offset = (size_t)len + 12;
 		start = png->p;
-		png->p += len + 12;
+		if ((size_t)(png->end - png->p) < offset) break;
+		png->p += offset;
 
-		if (!CUTE_PNG_MEMCMP(start+4, chunk, 4) && len >= minlen && png->p <= png->end)
+		if (!CUTE_PNG_MEMCMP(start+4, chunk, 4) && len >= minlen)
 			return start + 8;
 	}
 
@@ -1228,7 +1234,7 @@ cp_image_t cp_load_png_mem(const void* png_data, int png_length)
 	png.p = (uint8_t*)png_data;
 	png.end = (uint8_t*)png_data + png_length;
 
-	CUTE_PNG_CHECK(!CUTE_PNG_MEMCMP(png.p, sig, 8), "incorrect file signature (is this a png file?)");
+	CUTE_PNG_CHECK(png_length >= 8 && !CUTE_PNG_MEMCMP(png.p, sig, 8), "incorrect file signature (is this a png file?)");
 	png.p += 8;
 
 	ihdr = cp_chunk(&png, "IHDR", 13);
@@ -1389,7 +1395,7 @@ void cp_load_png_wh(const void* png_data, int png_length, int* w_out, int* h_out
 	if (w_out) *w_out = 0;
 	if (h_out) *h_out = 0;
 
-	CUTE_PNG_CHECK(!CUTE_PNG_MEMCMP(png.p, sig, 8), "incorrect file signature (is this a png file?)");
+	CUTE_PNG_CHECK(png_length >= 8 && !CUTE_PNG_MEMCMP(png.p, sig, 8), "incorrect file signature (is this a png file?)");
 	png.p += 8;
 
 	ihdr = cp_chunk(&png, "IHDR", 13);
@@ -1457,7 +1463,7 @@ cp_indexed_image_t cp_load_indexed_png_mem(const void *png_data, int png_length)
 	png.p = (uint8_t*)png_data;
 	png.end = (uint8_t*)png_data + png_length;
 
-	CUTE_PNG_CHECK(!CUTE_PNG_MEMCMP(png.p, sig, 8), "incorrect file signature (is this a png file?)");
+	CUTE_PNG_CHECK(png_length >= 8 && !CUTE_PNG_MEMCMP(png.p, sig, 8), "incorrect file signature (is this a png file?)");
 	png.p += 8;
 
 	ihdr = cp_chunk(&png, "IHDR", 13);
