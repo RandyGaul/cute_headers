@@ -736,13 +736,13 @@ typedef struct cp_save_png_data_t
 } cp_save_png_data_t;
 
 // LZ77 compression state - hash chain approach for pattern matching
-typedef struct cp_lz77_state_t
+struct cp_lz77_state_t
 {
 	int head[4096];         // Hash table heads (-1 = no entry)
 	int prev[32768];        // Chain links for positions (32K sliding window)
 	uint8_t* window;        // Points to input data
 	int window_size;        // Total bytes available
-} cp_lz77_state_t;
+};
 
 // Hash function for 3-byte sequences - fast with good distribution
 static uint32_t cp_lz77_hash(const uint8_t* p)
