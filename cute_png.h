@@ -1185,7 +1185,7 @@ static uint8_t cp_get_alpha_for_indexed_image(int index, const uint8_t* trns, ui
 	else return trns[index];
 }
 
-static void cp_depalette(int w, int h, uint8_t* src, cp_pixel_t* dst, const uint8_t* plte, const uint8_t* trns, uint32_t trns_len)
+static int cp_depalette(int w, int h, uint8_t* src, cp_pixel_t* dst, const uint8_t* plte, uint32_t plte_len, const uint8_t* trns, uint32_t trns_len)
 {
 	for (int y = 0; y < h; ++y)
 	{
@@ -1195,6 +1195,7 @@ static void cp_depalette(int w, int h, uint8_t* src, cp_pixel_t* dst, const uint
 		for (int x = 0; x < w; ++x, ++src)
 		{
 			int c = *src;
+			if ((uint32_t)c * 3 + 2 >= plte_len) return 0;
 			uint8_t r = plte[c * 3];
 			uint8_t g = plte[c * 3 + 1];
 			uint8_t b = plte[c * 3 + 2];
@@ -1202,6 +1203,8 @@ static void cp_depalette(int w, int h, uint8_t* src, cp_pixel_t* dst, const uint
 			*dst++ = cp_make_pixel_a(r, g, b, a);
 		}
 	}
+
+	return 1;
 }
 
 static uint32_t cp_get_chunk_byte_length(const uint8_t* chunk)
@@ -1307,14 +1310,15 @@ cp_image_t cp_load_png_mem(const void* png_data, int png_length)
 	CUTE_PNG_CHECK(cp_out_size(&img, bpp) >= 1, "invalid image size found");
 
 	out = (uint8_t*)img.pix + cp_out_size(&img, 4) - cp_out_size(&img, bpp);
-	CUTE_PNG_CHECK(cp_inflate(data + 2, datalen - 6, out, pix_bytes), "DEFLATE algorithm failed");
+	CUTE_PNG_CHECK(cp_inflate(data + 2, datalen - 6, out, cp_out_size(&img, bpp)), "DEFLATE algorithm failed");
 	CUTE_PNG_CHECK(cp_unfilter(img.w, img.h, bpp, out), "invalid filter byte found");
 
 	if (color_type == 3)
 	{
 		CUTE_PNG_CHECK(plte, "color type of indexed requires a PLTE chunk");
+		uint32_t plte_len = cp_get_chunk_byte_length(plte);
 		uint32_t trns_len = trns ? cp_get_chunk_byte_length(trns) : 0;
-		cp_depalette(img.w, img.h, out, img.pix, plte, trns, trns_len);
+		CUTE_PNG_CHECK(cp_depalette(img.w, img.h, out, img.pix, plte, plte_len, trns, trns_len), "palette index out of range");
 	}
 	else cp_convert(bpp, img.w, img.h, out, img.pix);
 
